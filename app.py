@@ -6,9 +6,7 @@ st.set_page_config(page_title="Gestionale Officina", page_icon="🔧", layout="w
 
 CODICE_DB = "wevwhkxdwczyijegmezb"
 SUPABASE_URL = "https://" + CODICE_DB + ".supabase.co"
-
-
-SUPABASE_KEY = "sb_publishable_kI_NvEnDtPZnZS1awNljqQ_X4M1wJSb"
+SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indldndoa3hkd2N6eWlqZWdtZXpiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NTM5NDUsImV4cCI6MjExMzUyOTk0NX0.eWgt4lsWTIxLEwS2Qwzu0QTjb04Lzel-lD_hAQfn3Yw"
 
 @st.cache_resource
 def init_connection() -> Client:
