@@ -1,18 +1,19 @@
 import streamlit as st
 import pandas as pd
-from supabase import create_client, Client
+import requests
 
 st.set_page_config(page_title="Gestionale Officina", page_icon="🔧", layout="wide")
 
 CODICE_DB = "wevwhkxdwczyijegmezb"
-SUPABASE_URL = "https://" + CODICE_DB + ".supabase.co"
-SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indldndoa3hkd2N6eWlqZWdtZXpiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NTM5NDUsImV4cCI6MjExMzUyOTk0NX0.eWgt4lsWTIxLEwS2Qwzu0QTjb04Lzel-lD_hAQfn3Yw"
+URL_TABELLA = "https://" + CODICE_DB + ".supabase.co/rest/v1/lavori"
+API_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indldndoa3hkd2N6eWlqZWdtZXpiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NTM5NDUsImV4cCI6MjExMzUyOTk0NX0.eWgt4lsWTIxLEwS2Qwzu0QTjb04Lzel-lD_hAQfn3Yw"
 
-@st.cache_resource
-def init_connection() -> Client:
-    return create_client(SUPABASE_URL, SUPABASE_KEY)
-
-supabase = init_connection()
+HEADERS = {
+    "apikey": API_KEY,
+    "Authorization": f"Bearer {API_KEY}",
+    "Content-Type": "application/json",
+    "Prefer": "return=representation"
+}
 
 st.title("🔧 Gestionale Officina Smart")
 st.markdown("Registra i lavori dell'officina in tempo reale. Tutti i dati sono salvati nel cloud.")
@@ -32,32 +33,39 @@ with st.form("nuovo_lavoro", clear_on_submit=True):
     inviato = st.form_submit_button("💾 Salva Lavoro nel Database")
     if inviato:
         if targa and cliente and lavoro:
-            supabase.table("lavori").insert({
+            nuovo_dato = {
                 "negozio": negozio_attivo,
                 "targa": targa,
                 "cliente": cliente,
                 "lavoro": lavoro,
                 "prezzo": float(prezzo)
-            }).execute()
-            st.success(f"✅ Lavoro per {targa} salvato per sempre!")
-            st.rerun()
+            }
+            res = requests.post(URL_TABELLA, headers=HEADERS, json=nuovo_dato)
+            if res.status_code in:
+                st.success(f"✅ Lavoro per {targa} salvato per sempre!")
+                st.rerun()
+            else:
+                st.error(f"Dettaglio tecnico: {res.status_code} - {res.text}")
         else:
             st.warning("⚠️ Compila almeno Targa, Cliente e Lavoro prima di salvare.")
 
 st.divider()
 st.subheader(f"📋 Storico Lavori - {negozio_attivo}")
 
-risposta = supabase.table("lavori").select("*").eq("negozio", negozio_attivo).order("id", desc=True).execute()
-dati = risposta.data
+risposta = requests.get(f"{URL_TABELLA}?negozio=eq.{negozio_attivo}&order=id.desc", headers=HEADERS)
 
-if dati:
-    df = pd.DataFrame(dati)
-    totale_incassi = df["prezzo"].sum()
-    st.metric("💰 Incasso Totale Registrato", f"€ {totale_incassi:,.2f}")
-    
-    colonne_da_mostrare = ["created_at", "targa", "cliente", "lavoro", "prezzo"]
-    df_pulito = df[colonne_da_mostrare].copy()
-    df_pulito.columns = ["Data", "Targa", "Cliente", "Lavoro", "Prezzo (€)"]
-    st.dataframe(df_pulito, use_container_width=True, hide_index=True)
+if risposta.status_code == 200:
+    dati = risposta.json()
+    if dati:
+        df = pd.DataFrame(dati)
+        totale_incassi = df["prezzo"].sum()
+        st.metric("💰 Incasso Totale Registrato", f"€ {totale_incassi:,.2f}")
+        
+        colonne_da_mostrare = ["created_at", "targa", "cliente", "lavoro", "prezzo"]
+        df_pulito = df[colonne_da_mostrare].copy()
+        df_pulito.columns = ["Data", "Targa", "Cliente", "Lavoro", "Prezzo (€)"]
+        st.dataframe(df_pulito, use_container_width=True, hide_index=True)
+    else:
+        st.info("Nessun lavoro ancora registrato per questa officina. Inserisci il primo qui sopra!")
 else:
-    st.info("Nessun lavoro ancora registrato per questa officina. Inserisci il primo qui sopra!")
+    st.error(f"Risposta server ({risposta.status_code}): {risposta.text}")
