@@ -5,6 +5,7 @@ from supabase import create_client, Client
 st.set_page_config(page_title="Gestionale Officina", page_icon="🔧", layout="wide")
 
 SUPABASE_URL = "https://supabase.co"
+
 SUPABASE_KEY = "sb_publishable_kI_NvEnDtPZnZS1awNljqQ_X4M1wJSb"
 
 @st.cache_resource
