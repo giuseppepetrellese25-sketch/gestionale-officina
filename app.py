@@ -39,7 +39,8 @@ with st.form("nuovo_lavoro", clear_on_submit=True):
                 "cliente": cliente,
                 "lavoro": lavoro,
                 "prezzo": float(prezzo)
-            }
+                 if res.status_code == 201:
+
             res = requests.post(URL_TABELLA, headers=HEADERS, json=nuovo_dato)
             if res.status_code in:
                 st.success(f"✅ Lavoro per {targa} salvato per sempre!")
