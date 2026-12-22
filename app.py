@@ -1,9 +1,62 @@
 import streamlit as st
+import pandas as pd
+from supabase import create_client, Client
 
-st.title("Il mio primo Gestionale")
-ricavi = st.number_input("Inserisci i ricavi del mese (€)", min_value=0)
-costi = st.number_input("Inserisci i costi del mese (€)", min_value=0)
+st.set_page_config(page_title="Gestionale Officina", page_icon="🔧", layout="wide")
 
-if st.button("Calcola Guadagno"):
-    utile = ricavi - costi
-    st.success(f"Il guadagno netto è di {utile} €")
+SUPABASE_URL = "https://supabase.co"
+SUPABASE_KEY = "sb_publishable_kI_NvEnDtPZnZS1awNljqQ_X4M1wJSb"
+
+@st.cache_resource
+def init_connection() -> Client:
+    return create_client(SUPABASE_URL, SUPABASE_KEY)
+
+supabase = init_connection()
+
+st.title("🔧 Gestionale Officina Smart")
+st.markdown("Registra i lavori dell'officina in tempo reale. Tutti i dati sono salvati nel cloud.")
+
+negozio_attivo = st.sidebar.text_input("Nome Officina / Negozio", value="Officina Demo")
+
+st.subheader("➕ Registra Nuovo Lavoro")
+with st.form("nuovo_lavoro", clear_on_submit=True):
+    col1, col2 = st.columns(2)
+    with col1:
+        targa = st.text_input("Targa Veicolo (es. AB123CD)").upper()
+        cliente = st.text_input("Nome Cliente")
+    with col2:
+        lavoro = st.text_input("Descrizione Lavoro (es. Tagliando completo)")
+        prezzo = st.number_input("Prezzo (€)", min_value=0.0, step=10.0)
+    
+    inviato = st.form_submit_button("💾 Salva Lavoro nel Database")
+    if inviato:
+        if targa and cliente and lavoro:
+            supabase.table("lavori").insert({
+                "negozio": negozio_attivo,
+                "targa": targa,
+                "cliente": cliente,
+                "lavoro": lavoro,
+                "prezzo": float(prezzo)
+            }).execute()
+            st.success(f"✅ Lavoro per {targa} salvato per sempre!")
+            st.rerun()
+        else:
+            st.warning("⚠️ Compila almeno Targa, Cliente e Lavoro prima di salvare.")
+
+st.divider()
+st.subheader(f"📋 Storico Lavori - {negozio_attivo}")
+
+risposta = supabase.table("lavori").select("*").eq("negozio", negozio_attivo).order("id", desc=True).execute()
+dati = risposta.data
+
+if dati:
+    df = pd.DataFrame(dati)
+    totale_incassi = df["prezzo"].sum()
+    st.metric("💰 Incasso Totale Registrato", f"€ {totale_incassi:,.2f}")
+    
+    colonne_da_mostrare = ["created_at", "targa", "cliente", "lavoro", "prezzo"]
+    df_pulito = df[colonne_da_mostrare].copy()
+    df_pulito.columns = ["Data", "Targa", "Cliente", "Lavoro", "Prezzo (€)"]
+    st.dataframe(df_pulito, use_container_width=True, hide_index=True)
+else:
+    st.info("Nessun lavoro ancora registrato per questa officina. Inserisci il primo qui sopra!")
